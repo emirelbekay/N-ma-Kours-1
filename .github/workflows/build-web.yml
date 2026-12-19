@@ -1,0 +1,37 @@
+name: Build Admin Web
+on: workflow_dispatch
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack sources
+        run: python3 unpack.py
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Pick Firebase web key
+        run: |
+          python3 - <<'PY' >> $GITHUB_ENV
+          import json, os
+          if os.path.exists('web_api_key.txt'):
+              key = open('web_api_key.txt').read().strip()
+          else:
+              f = 'google-services.json' if os.path.exists('google-services.json') else 'admin.json'
+              key = json.load(open(f))['client'][0]['api_key'][0]['current_key']
+          print('KEY=' + key)
+          PY
+      - name: Create web project
+        working-directory: admin
+        run: flutter create . --platforms=web --org com.nemakours --project-name nema_kours_admin
+      - name: Build web
+        working-directory: admin
+        run: |
+          flutter pub get
+          flutter build web --release --dart-define=FIREBASE_API_KEY=$KEY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nema-kours-admin-web
+          path: admin/build/web
