@@ -1,0 +1,50 @@
+name: Build APKs
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [customer, driver, admin]
+    env:
+      KEYSTORE_PATH: ${{ github.workspace }}/nema.jks
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack sources
+        run: python3 unpack.py
+      - name: Pick google-services file
+        run: |
+          if [ -f "${{ matrix.app }}.json" ]; then
+            cp "${{ matrix.app }}.json" gs.json
+          elif [ -f google-services.json ]; then
+            cp google-services.json gs.json
+          else
+            echo "::error::missing google-services.json in repo root"
+            exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Create Android project
+        working-directory: ${{ matrix.app }}
+        run: flutter create . --platforms=android --org com.nemakours --project-name nema_kours_${{ matrix.app }}
+      - name: Patch Android
+        run: python3 patch_android.py ${{ matrix.app }}
+      - name: Copy google-services.json
+        run: cp gs.json ${{ matrix.app }}/android/app/google-services.json
+      - name: Build APK
+        working-directory: ${{ matrix.app }}
+        run: |
+          flutter pub get
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nema-kours-${{ matrix.app }}-apk
+          path: ${{ matrix.app }}/build/app/outputs/flutter-apk/app-release.apk
