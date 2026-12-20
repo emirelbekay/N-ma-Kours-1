@@ -81,9 +81,7 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_user == null) return LoginPage();
     final String email = _user!.email ?? '';
     final String id = email.contains('@') ? email.split('@').first : '';
@@ -113,7 +111,7 @@ class _LoginPageState extends State<LoginPage> {
     final String id = _norm(_ph.text);
     final String pin = _pin.text.trim();
     if (id.length < 8 || pin.length < 6) {
-      setState(() => _err = 'أدخل رقم الهاتف والرمز السري.');
+      setState(() => _err = 'أدخل رقم الهاتف والرمز السري (6 أرقام أو أكثر).');
       return;
     }
     setState(() {
@@ -126,18 +124,18 @@ class _LoginPageState extends State<LoginPage> {
         password: pin,
       );
     } on FirebaseAuthException catch (e) {
-      String m = 'تعذر تسجيل الدخول.';
+      String m = 'تعذر تسجيل الدخول (${e.code}).';
       if (e.code == 'invalid-credential' || e.code == 'wrong-password' || e.code == 'user-not-found') {
-        m = 'الرقم أو الرمز السري غير صحيح.';
+        m = 'الرقم أو الرمز السري غير صحيح، أو الحساب غير منشأ في لوحة الإدارة.';
       } else if (e.code == 'user-disabled') {
-        m = 'الحساب موقوف، تواصل مع الإدارة.';
+        m = 'الحساب موقوف.';
+      } else if (e.code == 'operation-not-allowed') {
+        m = 'يجب تفعيل Email/Password في Firebase Console ← Authentication.';
       } else if (e.code == 'network-request-failed') {
-        m = 'تحقق من الاتصال بالإنترنت.';
-      } else if (e.code == 'too-many-requests') {
-        m = 'محاولات كثيرة، انتظر قليلاً.';
+        m = 'تحقق من اتصال الإنترنت.';
       }
       setState(() => _err = m);
-    } catch (_) {
+    } catch (e) {
       setState(() => _err = 'تعذر تسجيل الدخول، حاول مرة أخرى.');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -167,7 +165,7 @@ class _LoginPageState extends State<LoginPage> {
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: kPri)),
                   const SizedBox(height: 4),
-                  const Text('تطبيق الكابتن', textAlign: TextAlign.center, style: TextStyle(color: kMut)),
+                  const Text('دخول الكابتن', textAlign: TextAlign.center, style: TextStyle(color: kMut)),
                   const SizedBox(height: 20),
                   const Text('رقم الهاتف', style: TextStyle(fontSize: 13, color: kMut)),
                   const SizedBox(height: 6),
@@ -280,7 +278,7 @@ class _DriverHomeState extends State<DriverHome> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _err = 'تعذر قراءة بيانات الحساب، تحقق من الاتصال.';
+        _err = 'تعذر قراءة بيانات الحساب.';
       });
     }));
 
@@ -340,9 +338,7 @@ class _DriverHomeState extends State<DriverHome> {
   int get _balance {
     int spent = 0;
     for (final r in _mine) {
-      if (r['status'] == 'done' && r['cancelled'] != true) {
-        spent += _cm(r);
-      }
+      if (r['status'] == 'done' && r['cancelled'] != true) spent += _cm(r);
     }
     return _topups - spent;
   }
@@ -362,11 +358,11 @@ class _DriverHomeState extends State<DriverHome> {
 
   Future<void> _accept(Map<String, dynamic> r) async {
     if (_drv == null || _drv!['status'] != 'active') {
-      setState(() => _err = 'حسابك موقوف، تواصل مع الإدارة.');
+      setState(() => _err = 'حسابك موقوف.');
       return;
     }
     if (_balance <= 0) {
-      setState(() => _err = 'رصيدك منتهٍ، اشحن رصيدك من الإدارة أولاً.');
+      setState(() => _err = 'رصيدك منتهٍ، اشحن رصيدك أولاً.');
       return;
     }
     setState(() {
@@ -380,7 +376,7 @@ class _DriverHomeState extends State<DriverHome> {
         'driverId': widget.id,
       });
     } catch (_) {
-      setState(() => _err = 'تعذر قبول الطلب، حاول مرة أخرى.');
+      setState(() => _err = 'تعذر قبول الطلب.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -394,22 +390,6 @@ class _DriverHomeState extends State<DriverHome> {
     }
   }
 
-  Future<void> _call(String phone) async {
-    try {
-      await launchUrl(Uri.parse('tel:+$phone'));
-    } catch (_) {
-      setState(() => _err = 'تعذر فتح الاتصال.');
-    }
-  }
-
-  Future<void> _wa(String phone) async {
-    try {
-      await launchUrl(Uri.parse('https://wa.me/$phone'), mode: LaunchMode.externalApplication);
-    } catch (_) {
-      setState(() => _err = 'تعذر فتح واتساب.');
-    }
-  }
-
   BoxDecoration _cardDeco() => BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -420,9 +400,7 @@ class _DriverHomeState extends State<DriverHome> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_drv == null) {
       return Scaffold(
         body: Center(
@@ -431,7 +409,7 @@ class _DriverHomeState extends State<DriverHome> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('لم يتم العثور على حساب الكابتن.', textAlign: TextAlign.center),
+                const Text('هذا الحساب غير موجود في قائمة الكابتنات بلوحة الإدارة.', textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 ElevatedButton(
                   onPressed: () => FirebaseAuth.instance.signOut(),
@@ -445,7 +423,8 @@ class _DriverHomeState extends State<DriverHome> {
     }
 
     final bool activeAccount = _drv!['status'] == 'active';
-    final List<Map<String, dynamic>> current = _mine.where((r) => r['status'] == 'accepted' || r['status'] == 'ongoing').toList();
+    final List<Map<String, dynamic>> current =
+        _mine.where((r) => r['status'] == 'accepted' || r['status'] == 'ongoing').toList();
 
     return Scaffold(
       body: SafeArea(
@@ -508,12 +487,8 @@ class _DriverHomeState extends State<DriverHome> {
                 Container(
                   margin: const EdgeInsets.only(top: 12),
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFEBEE),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Text('حسابك موقوف حالياً من قبل الإدارة.',
-                      style: TextStyle(color: kRed, fontWeight: FontWeight.w800)),
+                  decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(16)),
+                  child: const Text('حسابك موقوف حالياً.', style: TextStyle(color: kRed, fontWeight: FontWeight.w800)),
                 ),
               if (_err != null)
                 Padding(
@@ -534,48 +509,19 @@ class _DriverHomeState extends State<DriverHome> {
                           Text('${r['from']} ← ${r['to']}',
                               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 6),
-                          Text('الزبون: ${r['cname'] ?? ''} · السعر: ${r['price']} أ',
-                              style: const TextStyle(color: kMut)),
+                          Text('السعر: ${r['price']} أ', style: const TextStyle(color: kMut)),
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: r['status'] == 'accepted'
-                                      ? () => _setStatus(r['id'], 'ongoing')
-                                      : () => _setStatus(r['id'], 'done'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: kOk,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                  ),
-                                  child: Text(r['status'] == 'accepted' ? 'بدء الرحلة' : 'إنهاء الرحلة'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if ((r['cphone'] ?? '').toString().isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () => _call(r['cphone'].toString()),
-                                    icon: const Icon(Icons.call),
-                                    label: const Text('اتصال بالزبون'),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () => _wa(r['cphone'].toString()),
-                                    icon: const Icon(Icons.chat),
-                                    label: const Text('واتساب'),
-                                  ),
-                                ),
-                              ],
+                          ElevatedButton(
+                            onPressed: r['status'] == 'accepted'
+                                ? () => _setStatus(r['id'], 'ongoing')
+                                : () => _setStatus(r['id'], 'done'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: kOk,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                             ),
-                          ],
+                            child: Text(r['status'] == 'accepted' ? 'بدء الرحلة' : 'إنهاء الرحلة'),
+                          ),
                         ],
                       ),
                     )),
@@ -583,11 +529,6 @@ class _DriverHomeState extends State<DriverHome> {
               const SizedBox(height: 16),
               const Text('الطلبات المتاحة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kPri)),
               const SizedBox(height: 8),
-              if (!_open)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 10),
-                  child: Text('الخدمة متوقفة حالياً من الإدارة.', style: TextStyle(color: kMut)),
-                ),
               if (_reqs.isEmpty)
                 Container(
                   decoration: _cardDeco(),
@@ -608,8 +549,7 @@ class _DriverHomeState extends State<DriverHome> {
                                 Text('${r['from']} ← ${r['to']}',
                                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                                 const SizedBox(height: 4),
-                                Text('الزبون: ${r['cname'] ?? ''} · السعر: ${r['price']} أ',
-                                    style: const TextStyle(color: kMut, fontSize: 13)),
+                                Text('السعر: ${r['price']} أ', style: const TextStyle(color: kMut, fontSize: 13)),
                               ],
                             ),
                           ),
