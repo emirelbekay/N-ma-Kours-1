@@ -59,8 +59,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final TextEditingController _from = TextEditingController();
   final TextEditingController _to = TextEditingController();
-  final TextEditingController _name = TextEditingController();
-  final TextEditingController _phone = TextEditingController();
 
   DocumentReference? _rideRef;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _rideSub;
@@ -89,8 +87,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     _cfgSub?.cancel();
     _from.dispose();
     _to.dispose();
-    _name.dispose();
-    _phone.dispose();
     super.dispose();
   }
 
@@ -116,16 +112,14 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     });
     try {
       final DocumentReference ref = _db.collection('rides').doc();
-      final String cname = _name.text.trim().isEmpty ? 'زبون' : _name.text.trim();
-      final String cphone = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
       await ref.set({
         'id': ref.id,
         'from': from,
         'to': to,
         'price': _price,
         'status': 'requested',
-        'cname': cname,
-        'cphone': cphone,
+        'cname': 'زبون',
+        'cphone': '',
         'driver': '',
         'driverId': '',
         't': DateTime.now().millisecondsSinceEpoch,
@@ -138,9 +132,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       _rideSub = ref.snapshots().listen((snap) {
         if (!mounted) return;
         setState(() => _ride = snap.data());
-      }, onError: (_) {
-        if (!mounted) return;
-        setState(() => _err = 'تعذر متابعة الطلب، تحقق من الاتصال.');
       });
       setState(() {
         _ride = {
@@ -148,7 +139,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           'from': from,
           'to': to,
           'price': _price,
-          'cname': cname,
+          'cname': 'زبون',
           'driver': '',
           'driverId': '',
           'stars': 0,
@@ -197,16 +188,13 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     try {
       await launchUrl(Uri.parse('tel:+$phone'));
     } catch (_) {
-      setState(() => _err = 'تعذر فتح تطبيق الاتصال.');
+      setState(() => _err = 'تعذر فتح الاتصال.');
     }
   }
 
   Future<void> _wa(String phone) async {
     try {
-      await launchUrl(
-        Uri.parse('https://wa.me/$phone'),
-        mode: LaunchMode.externalApplication,
-      );
+      await launchUrl(Uri.parse('https://wa.me/$phone'), mode: LaunchMode.externalApplication);
     } catch (_) {
       setState(() => _err = 'تعذر فتح واتساب.');
     }
@@ -220,10 +208,9 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         ],
       );
 
-  Widget _input(TextEditingController c, String hint, {TextInputType? type}) {
+  Widget _input(TextEditingController c, String hint) {
     return TextField(
       controller: c,
-      keyboardType: type,
       decoration: InputDecoration(
         hintText: hint,
         filled: true,
@@ -241,30 +228,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     );
   }
 
-  Widget _row(String k, String v) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: kLine)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(k, style: const TextStyle(color: kMut)),
-          Flexible(
-            child: Text(
-              v,
-              textAlign: TextAlign.left,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _actionBtn(String label, IconData icon, Color color, VoidCallback onTap,
-      {bool outline = false}) {
+  Widget _actionBtn(String label, IconData icon, Color color, VoidCallback onTap, {bool outline = false}) {
     return SizedBox(
       height: 50,
       child: ElevatedButton.icon(
@@ -284,181 +248,14 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     );
   }
 
-  Widget _header() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('النعمة كورس',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: kPri)),
-            Text('اطلب رحلتك الآن', style: TextStyle(fontSize: 12, color: kMut)),
-          ],
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: _open ? kOk : kMut,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            _open ? 'الخدمة تعمل' : 'الخدمة متوقفة',
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _newRideForm() {
-    return Container(
-      decoration: _cardDeco(),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('من أين؟', style: TextStyle(fontSize: 13, color: kMut)),
-          const SizedBox(height: 6),
-          _input(_from, 'مكان الانطلاق'),
-          const SizedBox(height: 14),
-          const Text('إلى أين؟', style: TextStyle(fontSize: 13, color: kMut)),
-          const SizedBox(height: 6),
-          _input(_to, 'الوجهة'),
-          const SizedBox(height: 14),
-          const Text('الاسم (اختياري)', style: TextStyle(fontSize: 13, color: kMut)),
-          const SizedBox(height: 6),
-          _input(_name, 'اسمك'),
-          const SizedBox(height: 14),
-          const Text('رقم هاتفك للتواصل (اختياري)', style: TextStyle(fontSize: 13, color: kMut)),
-          const SizedBox(height: 6),
-          _input(_phone, '49144919', type: TextInputType.phone),
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('السعر التقديري', style: TextStyle(fontSize: 14, color: kMut)),
-              Text('$_price أ',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kPri)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 52,
-            child: ElevatedButton(
-              onPressed: _busy ? null : _request,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kAcc,
-                foregroundColor: kInk,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-              ),
-              child: Text(_busy ? 'جارٍ الإرسال…' : 'طلب رحلة'),
-            ),
-          ),
-          if (_err != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_err!, style: const TextStyle(color: kRed, fontWeight: FontWeight.w700)),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _rideCard() {
+  @override
+  Widget build(BuildContext context) {
     final Map<String, dynamic> r = _ride ?? {};
     final String st = (r['status'] ?? 'requested').toString();
     final bool cancelled = r['cancelled'] == true;
     final String driver = (r['driver'] ?? '').toString();
     final String driverId = (r['driverId'] ?? '').toString();
 
-    String title;
-    Color tone = kPri;
-    if (cancelled) {
-      title = 'تم إلغاء الرحلة';
-      tone = kRed;
-    } else if (st == 'requested') {
-      title = 'جارٍ البحث عن كابتن…';
-    } else if (st == 'accepted') {
-      title = 'الكابتن في الطريق إليك';
-      tone = kOk;
-    } else if (st == 'ongoing') {
-      title = 'الرحلة جارية';
-      tone = kOk;
-    } else {
-      title = 'وصلت بسلام';
-      tone = kOk;
-    }
-
-    return Container(
-      decoration: _cardDeco(),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: tone)),
-          const SizedBox(height: 12),
-          _row('من', (r['from'] ?? '').toString()),
-          _row('إلى', (r['to'] ?? '').toString()),
-          _row('السعر', '${r['price'] ?? 0} أ'),
-          if (driver.isNotEmpty) _row('الكابتن', driver),
-          const SizedBox(height: 14),
-          if (!cancelled && (st == 'accepted' || st == 'ongoing') && driverId.isNotEmpty) ...[
-            Row(
-              children: [
-                Expanded(child: _actionBtn('اتصال', Icons.call, kOk, () => _call(driverId))),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _actionBtn('واتساب', Icons.chat, const Color(0xFF25D366), () => _wa(driverId)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (st == 'requested' && !cancelled) ...[
-            _actionBtn('إلغاء الطلب', Icons.close, kRed, _cancel, outline: true),
-            const SizedBox(height: 12),
-          ],
-          if (st == 'done' && !cancelled) ...[
-            if (r['rated'] == true)
-              const Text('شكراً لتقييمك', textAlign: TextAlign.center, style: TextStyle(color: kMut))
-            else ...[
-              const Text('قيّم الرحلة', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: kMut)),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (i) {
-                  final n = i + 1;
-                  final on = ((r['stars'] as num?)?.toInt() ?? 0) >= n;
-                  return IconButton(
-                    icon: Icon(on ? Icons.star : Icons.star_border, color: kAcc, size: 32),
-                    onPressed: () => _rate(n),
-                  );
-                }),
-              ),
-            ],
-            const SizedBox(height: 10),
-          ],
-          if (cancelled || st == 'done')
-            _actionBtn('طلب رحلة جديدة', Icons.refresh, kPri, _reset),
-          if (_err != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_err!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: kRed, fontWeight: FontWeight.w700)),
-            ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -466,9 +263,154 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _header(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('النعمة كورس',
+                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: kPri)),
+                      Text('اطلب رحلتك الآن', style: TextStyle(fontSize: 12, color: kMut)),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _open ? kOk : kMut,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      _open ? 'الخدمة تعمل' : 'الخدمة متوقفة',
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 14),
-              if (_ride == null) _newRideForm() else _rideCard(),
+              if (_ride == null)
+                Container(
+                  decoration: _cardDeco(),
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('من أين؟ (مكان الانطلاق)', style: TextStyle(fontSize: 13, color: kMut)),
+                      const SizedBox(height: 6),
+                      _input(_from, 'اكتب مكان الانطلاق يدوياً'),
+                      const SizedBox(height: 14),
+                      const Text('إلى أين؟ (الوجهة)', style: TextStyle(fontSize: 13, color: kMut)),
+                      const SizedBox(height: 6),
+                      _input(_to, 'اكتب الوجهة يدوياً'),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('السعر التقديري', style: TextStyle(fontSize: 14, color: kMut)),
+                          Text('$_price أ',
+                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kPri)),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 52,
+                        child: ElevatedButton(
+                          onPressed: _busy ? null : _request,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: kAcc,
+                            foregroundColor: kInk,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                          ),
+                          child: Text(_busy ? 'جارٍ الإرسال…' : 'طلب كورس'),
+                        ),
+                      ),
+                      if (_err != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(_err!, style: const TextStyle(color: kRed, fontWeight: FontWeight.w700)),
+                        ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  decoration: _cardDeco(),
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        cancelled
+                            ? 'تم إلغاء الرحلة'
+                            : st == 'requested'
+                                ? 'جارٍ البحث عن كابتن…'
+                                : st == 'accepted'
+                                    ? 'الكابتن في الطريق إليك'
+                                    : st == 'ongoing'
+                                        ? 'الرحلة جارية'
+                                        : 'وصلت بسلام',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: cancelled ? kRed : (st == 'requested' ? kPri : kOk),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text('من: ${r['from']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      Text('إلى: ${r['to']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      Text('السعر: ${r['price']} أ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      if (driver.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text('الكابتن: $driver', style: const TextStyle(fontWeight: FontWeight.w800, color: kOk)),
+                      ],
+                      const SizedBox(height: 14),
+                      if (!cancelled && (st == 'accepted' || st == 'ongoing') && driverId.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Expanded(child: _actionBtn('اتصال', Icons.call, kOk, () => _call(driverId))),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _actionBtn('واتساب', Icons.chat, const Color(0xFF25D366), () => _wa(driverId)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (st == 'requested' && !cancelled) ...[
+                        _actionBtn('إلغاء الطلب', Icons.close, kRed, _cancel, outline: true),
+                        const SizedBox(height: 12),
+                      ],
+                      if (st == 'done' && !cancelled) ...[
+                        if (r['rated'] != true)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(5, (i) {
+                              final n = i + 1;
+                              return IconButton(
+                                icon: const Icon(Icons.star_border, color: kAcc, size: 32),
+                                onPressed: () => _rate(n),
+                              );
+                            }),
+                          ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (cancelled || st == 'done')
+                        _actionBtn('طلب كورس جديد', Icons.refresh, kPri, _reset),
+                      if (_err != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(_err!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: kRed, fontWeight: FontWeight.w700)),
+                        ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
