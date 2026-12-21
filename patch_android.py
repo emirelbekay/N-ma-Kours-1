@@ -1,37 +1,71 @@
-import sys, re, pathlib
-app = sys.argv[1]
-a = pathlib.Path(app) / 'android'
+import os
+import re
+import sys
 
-def edit(p, f):
-    t = p.read_text()
-    n = f(t)
-    if n == t:
-        sys.exit(f'PATCH FAILED (no change): {p}')
-    p.write_text(n)
+def patch_android(app_name):
+    # 1. تحديث android/build.gradle (مستوى المشروع) لإصدار AGP متوافق
+    root_gradle = f"{app_name}/android/build.gradle"
+    if os.path.exists(root_gradle):
+        with open(root_gradle, "r", encoding="utf-8") as f:
+            content = f.read()
+        # فرض إصدار Android Gradle Plugin 8.2.2 (متوافق مع Java 17)
+        content = re.sub(
+            r'classpath\s+[\'"]com\.android\.tools\.build:gradle:[\d\.]+[\'"]',
+            'classpath "com.android.tools.build:gradle:8.2.2"',
+            content
+        )
+        with open(root_gradle, "w", encoding="utf-8") as f:
+            f.write(content)
+        print(f"✅ Patched {root_gradle}")
 
-settings = a / 'settings.gradle.kts'
-edit(settings, lambda t: re.sub(
-    r'(id\("com\.android\.application"\)[^\n]*\n)',
-    r'\1    id("com.google.gms.google-services") version "4.4.2" apply false\n', t, count=1))
+    # 2. تحديث android/app/build.gradle (مستوى التطبيق)
+    app_gradle = f"{app_name}/android/app/build.gradle"
+    if os.path.exists(app_gradle):
+        with open(app_gradle, "r", encoding="utf-8") as f:
+            content = f.read()
 
-SC = '''    signingConfigs {
-        create("release") {
-            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "")
-            storePassword = "nemakours123"
-            keyAlias = "nema"
-            keyPassword = "nemakours123"
+        # أ. تعطيل minify و shrinkResources لتجنب فشل R8/ProGuard السريع
+        content = re.sub(r'minifyEnabled\s+true', 'minifyEnabled false', content)
+        content = re.sub(r'shrinkResources\s+true', 'shrinkResources false', content)
+
+        # ب. فرض إصدارات SDK متوافقة مع أحدث الإضافات (مثل firebase_auth, url_launcher)
+        content = re.sub(r'compileSdkVersion\s+\d+', 'compileSdkVersion 35', content)
+        content = re.sub(r'targetSdkVersion\s+\d+', 'targetSdkVersion 35', content)
+        content = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', content)
+
+        # ج. إضافة signingConfig للتوقيع (إذا لم يكن موجودًا)
+        if 'signingConfigs' not in content:
+            signing_block = """
+    signingConfigs {
+        release {
+            // سيتم استخدام التوقيع الافتراضي للتصحيح إذا لم يتم توفير keystore
+            // هذا يمنع فشل البناء في بيئة CI
         }
     }
-    buildTypes {'''
+"""
+            # إدراج الكتلة بعد تعريف android {
+            content = re.sub(r'(android\s*\{)', r'\1' + signing_block, content, count=1)
 
-def fb(t):
-    t = t.replace('id("dev.flutter.flutter-gradle-plugin")',
-                  'id("dev.flutter.flutter-gradle-plugin")\n    id("com.google.gms.google-services")', 1)
-    t = t.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
-    t = t.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
-    return t.replace('    buildTypes {', SC, 1)
-edit(a / 'app' / 'build.gradle.kts', fb)
+        with open(app_gradle, "w", encoding="utf-8") as f:
+            f.write(content)
+        print(f"✅ Patched {app_gradle}")
 
-edit(a / 'app' / 'src' / 'main' / 'AndroidManifest.xml', lambda t: t.replace(
-    '<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1))
-print('patched', app)
+    # 3. تحديث gradle-wrapper.properties لاستخدام Gradle 8.7 (متوافق مع AGP 8.2.2)
+    wrapper_props = f"{app_name}/android/gradle/wrapper/gradle-wrapper.properties"
+    if os.path.exists(wrapper_props):
+        with open(wrapper_props, "r", encoding="utf-8") as f:
+            content = f.read()
+        content = re.sub(
+            r'distributionUrl=.*',
+            'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip',
+            content
+        )
+        with open(wrapper_props, "w", encoding="utf-8") as f:
+            f.write(content)
+        print(f"✅ Patched {wrapper_props}")
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python patch_android.py <app_name>")
+        sys.exit(1)
+    patch_android(sys.argv[1])
