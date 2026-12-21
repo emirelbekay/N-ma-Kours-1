@@ -22,6 +22,9 @@ jobs:
           if [ "${{ matrix.app }}" = "driver" ] && [ -f driver_main.dart ]; then
             cp driver_main.dart driver/lib/main.dart
           fi
+          if [ "${{ matrix.app }}" = "admin" ] && [ -f admin_main.dart ]; then
+            cp admin_main.dart admin/lib/main.dart
+          fi
 
       - name: Pick google-services file
         run: |
@@ -98,7 +101,7 @@ jobs:
         working-directory: ${{ matrix.app }}
         run: |
           flutter pub add url_launcher
-          if [ "${{ matrix.app }}" = "driver" ]; then
+          if [ "${{ matrix.app }}" = "driver" ] || [ "${{ matrix.app }}" = "admin" ]; then
             flutter pub add firebase_auth
           fi
           for i in 1 2 3 4 5; do
