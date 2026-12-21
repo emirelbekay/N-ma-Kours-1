@@ -20,7 +20,6 @@ const Color kAcc = Color(0xFFE3A72F);
 const Color kMut = Color(0xFF6D6A60);
 const Color kOk = Color(0xFF2E7D5B);
 const Color kRed = Color(0xFFC0392B);
-const Color kLine = Color(0xFFE4DCC6);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,8 +72,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   void initState() {
     super.initState();
     _cfgSub = _db.collection('settings').doc('main').snapshots().listen((snap) {
-      if (!mounted) return;
-      setState(() => _cfg = snap.data() ?? {});
+      if (mounted) setState(() => _cfg = snap.data() ?? {});
     });
   }
 
@@ -125,8 +123,7 @@ class _CustomerHomeState extends State<CustomerHome> {
       _rideRef = ref;
       _rideSub?.cancel();
       _rideSub = ref.snapshots().listen((snap) {
-        if (!mounted) return;
-        setState(() => _ride = snap.data());
+        if (mounted) setState(() => _ride = snap.data());
       });
       setState(() {
         _ride = {
