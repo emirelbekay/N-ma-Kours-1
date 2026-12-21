@@ -66,13 +66,15 @@ jobs:
       - name: Patch Android
         run: python3 patch_android.py ${{ matrix.app }}
 
+      # ✅ النسخ أولاً
+      - name: Copy google-services.json
+        run: cp gs.json ${{ matrix.app }}/android/app/google-services.json
+
+      # ✅ ثم التحقق
       - name: Validate google-services.json
         run: |
           test -s ${{ matrix.app }}/android/app/google-services.json || (echo "google-services.json missing or empty" && exit 1)
           python3 -c "import json; json.load(open('${{ matrix.app }}/android/app/google-services.json'))" || (echo "google-services.json is not valid JSON" && exit 1)
-
-      - name: Copy google-services.json
-        run: cp gs.json ${{ matrix.app }}/android/app/google-services.json
 
       - name: Configure Gradle retries
         run: |
